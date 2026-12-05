@@ -1,6 +1,6 @@
 ---
 description: Shared helper layering and fail-closed invariants
-globs: scripts/**/*.py, tests/test_client.py, tests/test_diarization.py
+globs: scripts/client.sh, tests/test_client.sh, tests/test_client.sh
 alwaysApply: false
 ---
 
