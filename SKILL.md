@@ -70,7 +70,7 @@ key and makes no network call.
 
 ## What the helper does
 
-`scripts/client.py` supports four diarization commands:
+`scripts/client.sh` supports four diarization commands:
 
 - `check diarize --minutes N`: read-only preflight for `N` minutes of audio.
 - `run diarize --file AUDIO --minutes N`: preflight, then one billed
@@ -86,13 +86,13 @@ minutes the same way. Never guess it; the helper checks the quota against it.
 
 ## Requirements
 
-Python 3.10+ is sufficient; the helper uses only the standard library.
-Run commands from this skill's directory. No `curl`, `jq` or `httpx` is required.
+POSIX shell, curl and jq are required; no Python runtime is used.
+Run commands from this skill's directory. The helper requires `curl` and `jq`; it does not use Python or `httpx`.
 
 The helper reads the key from `NEURALDEEP_DIARIZATION_API_KEY`, this skill's own variable, then
-from the shared `NEURALDEEP_API_KEY`. Each is taken from the environment first,
-then from `${CODDY_HOME:-~/.coddy}/.env`, the file Coddy loads at startup, so
-a key added there works without a restart. A variable may hold several keys
+from the shared `NEURALDEEP_API_KEY`. The shell helper reads only exported environment variables; it never reads
+`${CODDY_HOME:-~/.coddy}/.env` itself. Export the skill-specific variable or
+the shared variable before invoking it. A variable may hold several keys
 separated by commas: before a billed request the helper uses the first key
 whose free subscription and quota checks pass, and records its variable and
 number (never the key) in the state. The Coddy provider file
@@ -117,7 +117,7 @@ https://api.neuraldeep.ru/v1
 
 ```bash
 # Read-only: limits, public prices and the diarization quota. Spends nothing.
-python3 scripts/client.py check diarize --minutes 3
+scripts/client.sh check diarize --minutes 3
 ```
 
 The check reads `GET /v1/limits` (an ok key, Starter tier, subscription billing),
@@ -131,7 +131,7 @@ It reports `ready` with the observed buckets, or `blocked` with the reason.
 
 ```bash
 # meeting.mp3 is 61 s long, so it costs 2 minutes. Verify the length locally first.
-python3 scripts/client.py run diarize --file meeting.mp3 --minutes 2 --state diarize-state.json --output diarization.json
+scripts/client.sh run diarize --file meeting.mp3 --minutes 2 --state diarize-state.json --output diarization.json
 ```
 
 Before any network call, `run` refuses:
@@ -167,7 +167,7 @@ error or a timeout ends `reconciliation_required`: the minutes may be charged.
 ## 3. Speaker transcript (offline)
 
 ```bash
-python3 scripts/client.py merge --diarization diarization.json --transcript transcript.json --output speakers.json
+scripts/client.sh merge --diarization diarization.json --transcript transcript.json --output speakers.json
 ```
 
 Both inputs are first ordered by time. Each transcript segment goes to the
@@ -192,9 +192,9 @@ The envelope's artifact records the SHA-256 of the inputs in every format.
 ### Subtitles and RTTM
 
 ```bash
-python3 scripts/client.py merge --diarization diarization.json --transcript transcript.json --format vtt --output speakers.vtt
-python3 scripts/client.py merge --diarization diarization.json --transcript transcript.json --format srt --output speakers.srt
-python3 scripts/client.py merge --diarization diarization.json --format rttm --output diarization.rttm
+scripts/client.sh merge --diarization diarization.json --transcript transcript.json --format vtt --output speakers.vtt
+scripts/client.sh merge --diarization diarization.json --transcript transcript.json --format srt --output speakers.srt
+scripts/client.sh merge --diarization diarization.json --format rttm --output diarization.rttm
 ```
 
 - `--format vtt` writes WebVTT, the W3C format, with one cue per transcript
@@ -277,7 +277,7 @@ The estimate uses the public price list and the same units as the quota; the
 provider may round or count differently, so it is an estimate, not an invoice.
 
 ```bash
-python3 scripts/client.py check diarize --minutes 2
+scripts/client.sh check diarize --minutes 2
 ```
 
 ## Error handling

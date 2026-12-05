@@ -26,7 +26,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Unit and documentation tests
-        run: python3 -B -m unittest discover -s tests -v
+      - name: Shell runtime tests
+        run: bash tests/test_client.sh
+      - name: Shell syntax and CLI help
+        run: bash -n scripts/client.sh && scripts/client.sh --help
       - name: CLI help without network
-        run: python3 -B scripts/client.py --help
+        run: bash -n scripts/client.sh && scripts/client.sh --help
