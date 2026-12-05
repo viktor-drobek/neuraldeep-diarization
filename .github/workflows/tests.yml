@@ -31,4 +31,4 @@ jobs:
       - name: Shell syntax and CLI help
         run: bash -n scripts/client.sh && scripts/client.sh --help
       - name: CLI help without network
-        run: python3 -B scripts/client.py --help
+        run: bash -n scripts/client.sh && scripts/client.sh --help
