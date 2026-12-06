@@ -7,6 +7,11 @@ export NEURALDEEP_API_KEY= NEURALDEEP_SEARCH_API_KEY= NEURALDEEP_IMAGES_API_KEY=
 sh -n "$CLIENT"
 "$CLIENT" --help >/dev/null
 if "$CLIENT" run --wallet-limit 1 >/dev/null 2>&1; then echo 'run unexpectedly succeeded' >&2; exit 1; fi
+# Decimal wallet limits are accepted before file validation; integer-only parsing is a regression.
+if "$CLIENT" run --wallet-limit 40.80 --file /no/such.wav --minutes 136 --state "$TMP/state" --output "$TMP/out" 2>"$TMP/decimal-error"; then
+  echo 'missing file must still block' >&2; exit 1
+fi
+! grep -q 'wallet-limit' "$TMP/decimal-error" || { echo 'decimal wallet limit was rejected' >&2; exit 1; }
 FAKE="$TMP/bin"; mkdir "$FAKE"
 cat > "$FAKE/curl" <<'CURL'
 #!/bin/sh
