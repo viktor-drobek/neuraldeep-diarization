@@ -43,6 +43,9 @@ rc=$?
 set -e
 [ "$rc" -eq 1 ] || { echo 'insufficient subscription quota must block' >&2; exit 1; }
 jq -e '.status == "blocked"' "$TMP/subscription" >/dev/null
+if PATH="$FAKE:$PATH" NEURALDEEP_DIARIZATION_API_KEY=test-key "$CLIENT" check diarize --minutes 241 >/dev/null 2>&1; then
+  echo 'more than 240 minutes must block' >&2; exit 1
+fi
 printf '%s\n' '{"segments":[{"start":0,"end":2,"speaker":"SPEAKER_0"}]}' > "$TMP/d.json"
 if [ "$(basename "$ROOT")" = neuraldeep-diarization ]; then
   "$CLIENT" merge --diarization "$TMP/d.json" --output "$TMP/out.json" > "$TMP/result.json"

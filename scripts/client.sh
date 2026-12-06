@@ -11,6 +11,7 @@ write_state(){ tmp="$STATE.tmp.$$"; umask 077; printf '%s\n' "$1" >"$tmp" && mv 
 check(){
  op=${1:-diarize}; case " diarize " in *" $op "*) ;; *) err "unsupported operation: $op";; esac
  case "$MINUTES" in ''|*[!0-9]*) err '--minutes must be a positive integer';; 0) err '--minutes must be a positive integer';; esac
+[ "$MINUTES" -le 240 ] 2>/dev/null || err 'audio longer than 4 hours is not accepted; no billed request was sent'
  if ! k=$(key); then err "missing credential: $KEY_VAR or NEURALDEEP_API_KEY (export it; .env is not read)"; fi
  get(){ curl --fail-with-body --silent --show-error --connect-timeout 10 --max-time "$TIMEOUT" -H "Authorization: Bearer $k" "$1"; }
  limits=$(get "$HUB/limits") || err 'limits preflight failed; no billed request was sent'
