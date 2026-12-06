@@ -12,6 +12,17 @@ if "$CLIENT" run --wallet-limit 40.80 --file /no/such.wav --minutes 136 --state 
   echo 'missing file must still block' >&2; exit 1
 fi
 ! grep -q 'wallet-limit' "$TMP/decimal-error" || { echo 'decimal wallet limit was rejected' >&2; exit 1; }
+for invalid in 40.801 .80 -1 0; do
+  if "$CLIENT" run --wallet-limit "$invalid" --file /no/such.wav --minutes 136 --state "$TMP/state-$invalid" --output "$TMP/out-$invalid" 2>"$TMP/error-$invalid"; then
+    echo "invalid wallet limit accepted: $invalid" >&2; exit 1
+  fi
+done
+for valid in 40 40.8 40.80; do
+  if "$CLIENT" run --wallet-limit "$valid" --file /no/such.wav --minutes 136 --state "$TMP/state-valid-$valid" --output "$TMP/out-valid-$valid" 2>"$TMP/error-valid-$valid"; then
+    echo "missing file unexpectedly succeeded: $valid" >&2; exit 1
+  fi
+  ! grep -q 'wallet-limit' "$TMP/error-valid-$valid" || { echo "valid wallet limit rejected: $valid" >&2; exit 1; }
+done
 FAKE="$TMP/bin"; mkdir "$FAKE"
 cat > "$FAKE/curl" <<'CURL'
 #!/bin/sh
