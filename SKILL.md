@@ -11,7 +11,7 @@ description: >
   for speaker turns, or for a transcript split by speaker.
   A `blocked` result is the final answer: report it and stop, never bypass it.
 metadata:
-  version: 1.0.0
+  version: 1.1.0
   neuraldeep:
     emoji: "👥"
     base_url: "https://api.neuraldeep.ru/v1"
