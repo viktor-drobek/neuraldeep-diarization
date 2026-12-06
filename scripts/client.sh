@@ -10,6 +10,7 @@ json_file(){ [ -r "$1" ] || err 'input file is not readable'; jq -e 'type == "ob
 write_state(){ tmp="$STATE.tmp.$$"; umask 077; printf '%s\n' "$1" >"$tmp" && mv -f "$tmp" "$STATE"; }
 check(){
  op=${1:-diarize}; case " diarize " in *" $op "*) ;; *) err "unsupported operation: $op";; esac
+ case "$MINUTES" in ''|*[!0-9]*) err '--minutes must be a positive integer';; 0) err '--minutes must be a positive integer';; esac
  if ! k=$(key); then err "missing credential: $KEY_VAR or NEURALDEEP_API_KEY (export it; .env is not read)"; fi
  get(){ curl --fail-with-body --silent --show-error --connect-timeout 10 --max-time "$TIMEOUT" -H "Authorization: Bearer $k" "$1"; }
  limits=$(get "$HUB/limits") || err 'limits preflight failed; no billed request was sent'
@@ -26,7 +27,18 @@ check(){
    subscription)
      response=$(mktemp); trap 'rm -f "$response"' EXIT
      code=$(curl -sS --connect-timeout 10 --max-time "$TIMEOUT" -H "Authorization: Bearer $k" -H 'Accept: application/json' -o "$response" -w '%{http_code}' "$HUB$QUOTA" 2>/dev/null) || code=000
-     case "$code" in 2??) jq -cn --arg service "$SERVICE" --arg operation "$op" --slurpfile quota "$response" '{status:"ready",service:$service,operation:$operation,billing:"subscription",quota_observed:$quota[0]}';; *) err 'quota preflight failed; no billed request was sent';; esac;;
+     case "$code" in
+       2??)
+         if jq -e --argjson required "$MINUTES" '
+           (.unit == "minute") and
+           ([.day, .month] | all(type == "object" and (.used|type) == "number" and (.limit|type) == "number" and .used >= 0 and .limit >= .used and (.limit - .used) >= $required))
+         ' "$response" >/dev/null; then
+           jq -cn --arg service "$SERVICE" --arg operation "$op" --slurpfile quota "$response" '{status:"ready",service:$service,operation:$operation,billing:"subscription",quota_observed:$quota[0]}'
+         else
+           err 'insufficient or invalid diarization quota; no billed request was sent'
+         fi;;
+       *) err 'quota preflight failed; no billed request was sent';;
+     esac;;
    *) err 'unrecognized billing mode; no billed request was sent';;
  esac
 }
