@@ -6,7 +6,23 @@ TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 export NEURALDEEP_API_KEY= NEURALDEEP_SEARCH_API_KEY= NEURALDEEP_IMAGES_API_KEY= NEURALDEEP_OCR_API_KEY= NEURALDEEP_DIARIZATION_API_KEY=
 sh -n "$CLIENT"
 "$CLIENT" --help >/dev/null
-if "$CLIENT" run --wallet-limit 1 >/dev/null 2>&1; then echo 'run unexpectedly succeeded' >&2; exit 1; fi
+if "$CLIENT" run diarize --wallet-limit 1 >/dev/null 2>&1; then echo 'run unexpectedly succeeded' >&2; exit 1; fi
+# Decimal wallet limits are accepted before file validation; integer-only parsing is a regression.
+if "$CLIENT" run diarize --wallet-limit 40.80 --file /no/such.wav --minutes 136 --state "$TMP/state" --output "$TMP/out" >"$TMP/decimal-error" 2>&1; then
+  echo 'missing file must still block' >&2; exit 1
+fi
+! grep -q 'wallet-limit' "$TMP/decimal-error" || { echo 'decimal wallet limit was rejected' >&2; exit 1; }
+for invalid in 40.801 .80 -1 0; do
+  if "$CLIENT" run diarize --wallet-limit "$invalid" --file /no/such.wav --minutes 136 --state "$TMP/state-$invalid" --output "$TMP/out-$invalid" >"$TMP/error-$invalid" 2>&1; then
+    echo "invalid wallet limit accepted: $invalid" >&2; exit 1
+  fi
+done
+for valid in 40 40.8 40.80; do
+  if NEURALDEEP_CONFIRM_BILLED=1 NEURALDEEP_DIARIZATION_API_KEY=test-key "$CLIENT" run diarize --wallet-limit "$valid" --file /no/such.wav --minutes 136 --state "$TMP/state-valid-$valid" --output "$TMP/out-valid-$valid" >"$TMP/error-valid-$valid" 2>&1; then
+    echo "missing file unexpectedly succeeded: $valid" >&2; exit 1
+  fi
+  grep -Eq 'payload or regular --file is required' "$TMP/error-valid-$valid" || { echo "valid wallet limit did not reach input validation: $valid" >&2; exit 1; }
+done
 FAKE="$TMP/bin"; mkdir "$FAKE"
 cat > "$FAKE/curl" <<'CURL'
 #!/bin/sh
